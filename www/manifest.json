@@ -1,0 +1,18 @@
+{
+  "name": "DailyFuel Calorie Tracker",
+  "short_name": "DailyFuel",
+  "description": "Track calories, food, macros, water, exercise and weight.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f8f5",
+  "theme_color": "#176b4a",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#176b4a">
+  <meta name="description" content="Track food, calories, macros, water, exercise and weight.">
+  <title>DailyFuel — Calorie Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">✦</span><div><strong>DailyFuel</strong><small>YOUR DAILY HEALTH TRACKER</small></div></div>
+    <button id="settingsBtn" class="icon-btn" aria-label="Settings">⚙</button>
+  </header>
+
+  <main class="wrap">
+    <section class="welcome">
+      <div><p class="eyebrow">YOUR DAILY OVERVIEW</p><h1>Small steps.<br><span>Stronger habits.</span></h1></div>
+      <div class="date-control"><label for="dayPicker">TRACKING DATE</label><input type="date" id="dayPicker"></div>
+    </section>
+
+    <section class="summary-grid">
+      <article class="card calorie-card">
+        <div class="card-head"><div><p class="eyebrow">CALORIES EATEN</p><h2 id="caloriesTotal">0 <small>kcal</small></h2></div><span class="round-icon">🔥</span></div>
+        <div class="progress-track"><div id="calorieProgress" class="progress-fill"></div></div>
+        <div class="split"><span id="goalText">Goal: 2,000 kcal</span><strong id="remainingText">2,000 left</strong></div>
+        <p class="muted tiny" id="exerciseNote">Exercise calories are tracked separately.</p>
+      </article>
+      <article class="card macro-card">
+        <p class="eyebrow">MACRONUTRIENTS</p>
+        <div class="macro-row"><span>Protein</span><strong id="proteinTotal">0 g</strong></div><div class="mini-track"><i id="proteinBar" class="protein"></i></div>
+        <div class="macro-row"><span>Carbs</span><strong id="carbsTotal">0 g</strong></div><div class="mini-track"><i id="carbsBar" class="carbs"></i></div>
+        <div class="macro-row"><span>Fat</span><strong id="fatTotal">0 g</strong></div><div class="mini-track"><i id="fatBar" class="fat"></i></div>
+      </article>
+    </section>
+
+    <section class="quick-grid">
+      <article class="card">
+        <div class="section-title"><div><p class="eyebrow">HYDRATION</p><h3>Water intake</h3></div><span class="round-icon blue">💧</span></div>
+        <div class="water-number"><strong id="waterTotal">0</strong><span> / <b id="waterGoalText">2,000</b> ml</span></div>
+        <div class="progress-track water-track"><div id="waterProgress" class="progress-fill"></div></div>
+        <div class="button-row"><button class="secondary small" data-water="250">+250 ml</button><button class="secondary small" data-water="500">+500 ml</button><button class="text-btn small" id="waterReset">Reset</button></div>
+      </article>
+      <article class="card">
+        <div class="section-title"><div><p class="eyebrow">ACTIVITY</p><h3>Exercise</h3></div><span class="round-icon orange">🏃</span></div>
+        <div class="water-number"><strong id="exerciseTotal">0</strong><span> kcal burned</span></div>
+        <p class="muted tiny">Exercise estimates are approximate.</p>
+        <button class="secondary small full" id="exerciseOpen">＋ Add exercise</button>
+      </article>
+    </section>
+
+    <section class="card section-card">
+      <div class="section-title"><div><p class="eyebrow">FOOD DIARY</p><h3>Meals & snacks</h3></div><button class="primary" id="foodOpen">＋ Add food</button></div>
+      <div class="meal-tabs">
+        <button class="meal-tab active" data-meal="Breakfast">Breakfast</button>
+        <button class="meal-tab" data-meal="Lunch">Lunch</button>
+        <button class="meal-tab" data-meal="Dinner">Dinner</button>
+        <button class="meal-tab" data-meal="Snacks">Snacks</button>
+      </div>
+      <div id="foodList" class="entry-list"><p class="empty">No food added yet. Add your first meal.</p></div>
+    </section>
+
+    <section class="two-col">
+      <article class="card section-card">
+        <div class="section-title"><div><p class="eyebrow">BODY PROGRESS</p><h3>Weight log</h3></div><span class="round-icon">⚖️</span></div>
+        <form id="weightForm" class="inline-form"><input id="weightInput" type="number" min="20" max="350" step="0.1" placeholder="Weight (kg)" required><button class="primary">Save</button></form>
+        <p class="muted tiny" id="weightLatest">No weight recorded for this date.</p>
+      </article>
+      <article class="card section-card">
+        <div class="section-title"><div><p class="eyebrow">DAILY TARGETS</p><h3>My goals</h3></div><span class="round-icon">🎯</span></div>
+        <div class="goal-line"><span>Calories</span><strong id="goalCaloriesDisplay">2,000 kcal</strong></div>
+        <div class="goal-line"><span>Water</span><strong id="goalWaterDisplay">2,000 ml</strong></div>
+        <button class="text-btn" id="editGoals">Edit goals →</button>
+      </article>
+    </section>
+
+    <footer>DailyFuel stores your entries on this device. Food values and exercise estimates are approximate.</footer>
+  </main>
+
+  <dialog id="foodDialog" class="modal">
+    <form id="foodForm" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">FOOD DIARY</p><h2>Add food</h2></div><button type="button" class="close-btn" data-close="foodDialog">×</button></div>
+      <label>Meal<select id="mealSelect"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snacks</option></select></label>
+      <label>Choose a food<select id="foodSelect"></select></label>
+      <div class="food-facts" id="foodFacts"></div>
+      <label>Number of servings<input id="servingsInput" type="number" min="0.25" max="20" step="0.25" value="1" required></label>
+      <div class="modal-actions"><button type="button" class="secondary" data-close="foodDialog">Cancel</button><button type="submit" class="primary">Add to diary</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="exerciseDialog" class="modal">
+    <form id="exerciseForm" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">ACTIVITY LOG</p><h2>Add exercise</h2></div><button type="button" class="close-btn" data-close="exerciseDialog">×</button></div>
+      <label>Activity<input id="exerciseName" placeholder="e.g. Skipping" required></label>
+      <label>Calories burned (estimate)<input id="exerciseCalories" type="number" min="1" max="3000" placeholder="e.g. 150" required></label>
+      <p class="muted tiny">Calories burned depend on body weight, duration and intensity. Use a reasonable estimate.</p>
+      <div class="modal-actions"><button type="button" class="secondary" data-close="exerciseDialog">Cancel</button><button type="submit" class="primary">Save exercise</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="goalsDialog" class="modal">
+    <form id="goalsForm" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">PERSONAL SETTINGS</p><h2>Daily goals</h2></div><button type="button" class="close-btn" data-close="goalsDialog">×</button></div>
+      <label>Calorie goal (kcal)<input id="calorieGoalInput" type="number" min="500" max="6000" required></label>
+      <label>Water goal (ml)<input id="waterGoalInput" type="number" min="250" max="10000" step="250" required></label>
+      <div class="modal-actions"><button type="button" class="secondary" data-close="goalsDialog">Cancel</button><button type="submit" class="primary">Save goals</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDialog" class="modal">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">APP SETTINGS</p><h2>Data & privacy</h2></div><button type="button" class="close-btn" data-close="settingsDialog">×</button></div>
+      <p class="muted">Your diary is saved in this browser on this device. Clearing browser data may erase it. This starter app does not sync between devices.</p>
+      <button type="button" class="secondary full" id="exportBtn">Export my data (JSON)</button>
+      <button type="button" class="danger full" id="deleteAllBtn">Delete all app data</button>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
