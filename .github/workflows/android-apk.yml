@@ -36,7 +36,8 @@ jobs:
         run: npm install
 
       - name: Generate Android files
-        run: node ./node_modules/@capacitor/cli/bin/capacitor sync android
+        run: chmod +x node_modules/.bin/cap
+          node ./node_modules/@capacitor/cli/bin/capacitor sync android
 
       - name: Build APK
         run: |
