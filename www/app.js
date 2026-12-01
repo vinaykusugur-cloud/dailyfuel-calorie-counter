@@ -1,5 +1,3 @@
-import { CapacitorPedometer } from '@capgo/capacitor-pedometer';
-
 const $ = (id) => document.getElementById(id);
 const today = () => new Date().toLocaleDateString('en-CA');
 const defaultState = { goals:{calories:2000,water:2000,steps:10000}, days:{}, weights:{} };
@@ -72,6 +70,7 @@ let pedometerListener=null;
 async function startStepTracking(){
   const status=$('stepStatus'),button=$('enableStepsBtn');
   try{
+    const { CapacitorPedometer } = await import('@capgo/capacitor-pedometer');
     const availability=await CapacitorPedometer.isAvailable();
     if(availability && availability.isAvailable===false){status.textContent='No compatible step sensor found on this phone.';return;}
     let permission=await CapacitorPedometer.checkPermissions();
@@ -157,7 +156,7 @@ $('deleteAllBtn').onclick=()=>{
   }
 };
 initFoodPicker();render();
-if(window.Capacitor?.isNativePlatform?.()) startStepTracking();
+// Step tracking starts only after the user taps Enable Step Counter.
 if('serviceWorker' in navigator && location.protocol!=='file:'){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.log('Offline setup unavailable:',err)));
 }
