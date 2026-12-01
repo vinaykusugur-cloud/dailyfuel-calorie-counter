@@ -1,4 +1,4 @@
-﻿name: Build DailyFuel APK
+name: Build DailyFuel APK
 
 on:
   workflow_dispatch:

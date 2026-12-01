@@ -1,3 +1,6 @@
+import { Geolocation } from '@capacitor/geolocation';
+import { LocalNotifications } from '@capacitor/local-notifications';
+
 const $ = (id) => document.getElementById(id);
 const today = () => new Date().toLocaleDateString('en-CA');
 const defaultState = { goals:{calories:2000,water:2000,steps:10000}, days:{}, weights:{} };
@@ -66,25 +69,134 @@ function renderSteps(){
   $('stepWeek').innerHTML='';
   for(let i=6;i>=0;i--){const day=new Date();day.setDate(day.getDate()-i);const key=day.toLocaleDateString('en-CA');const count=Number(state.days[key]?.steps)||0;const wrap=document.createElement('div');wrap.className='week-day';const track=document.createElement('div');track.className='week-bar-track';const bar=document.createElement('div');bar.className='week-bar';bar.style.height=Math.min(100,count/goal*100)+'%';track.appendChild(bar);const label=document.createElement('b');label.textContent=day.toLocaleDateString('en',{weekday:'short'});wrap.append(track,label);$('stepWeek').appendChild(wrap);}
 }
-let pedometerListener=null;
-async function startStepTracking(){
+let gpsWatchId=null;
+let gpsLastPosition=null;
+let gpsStartedAt=null;
+let gpsTimer=null;
+const STRIDE_METERS=0.68; // approximate stride for a 164 cm adult; user can calibrate later
+function distanceMeters(a,b){
+  const rad=x=>x*Math.PI/180, R=6371000;
+  const dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude);
+  const lat1=rad(a.latitude),lat2=rad(b.latitude);
+  const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function gpsDay(){
+  const date=today();
+  if(!state.days[date])state.days[date]={foods:[],exercises:[],water:0,steps:0,gpsMeters:0};
+  if(typeof state.days[date].gpsMeters!=='number')state.days[date].gpsMeters=0;
+  return state.days[date];
+}
+function updateGpsDisplay(){
+  const d=gpsDay();
+  const km=(d.gpsMeters||0)/1000;
+  const mins=d.gpsMinutes||0;
+  $('gpsDistance').textContent=km.toFixed(2)+' km';
+  $('gpsDuration').textContent=mins+' min';
+  $('gpsCalories').textContent=fmt((Number(d.steps)||0)*0.035)+' kcal';
+  $('stepsTotal').textContent=fmt(d.steps||0);
+  const goal=Number(state.goals.steps)||10000;
+  $('stepsGoalLabel').textContent=`Goal: ${fmt(goal)}`;
+  $('stepsProgress').style.width=Math.min(100,(d.steps||0)/goal*100)+'%';
+  $('stepsRemaining').textContent=(d.steps||0)>=goal?'Daily goal reached!':`${fmt(goal-(d.steps||0))} estimated steps to go`;
+  $('stepsPercent').textContent=Math.min(100,Math.round((d.steps||0)/goal*100))+'%';
+  renderSteps();
+}
+async function startGpsTracking(){
   const status=$('stepStatus'),button=$('enableStepsBtn');
+  if(!('geolocation' in navigator) && !Geolocation){status.textContent='GPS location is not available on this device.';return;}
   try{
-    const { CapacitorPedometer } = await import('@capgo/capacitor-pedometer');
-    const availability=await CapacitorPedometer.isAvailable();
-    if(availability && availability.isAvailable===false){status.textContent='No compatible step sensor found on this phone.';return;}
-    let permission=await CapacitorPedometer.checkPermissions();
-    if(permission.activityRecognition!=='granted' && permission.activityRecognition!=='limited'){permission=await CapacitorPedometer.requestPermissions();}
-    if(permission.activityRecognition!=='granted' && permission.activityRecognition!=='limited'){status.textContent='Activity permission is needed to count steps.';return;}
-    if(pedometerListener){await pedometerListener.remove();pedometerListener=null;}
-    pedometerListener=await CapacitorPedometer.addListener('measurement',(event)=>{
-      const count=Number(event.numberOfSteps);if(!Number.isFinite(count))return;
-      const date=today();if(!state.days[date])state.days[date]={foods:[],exercises:[],water:0,steps:0};
-      state.days[date].steps=Math.max(0,Math.round(count));save();if($('dayPicker').value===date)renderSteps();
+    status.textContent='Requesting location permission…';
+    // Capacitor's native permission prompt is required on Android.
+    const perm=await Geolocation.requestPermissions();
+    if(perm.location==='denied' || perm.coarseLocation==='denied'){
+      status.textContent='Location permission denied. Enable it in Android app settings.';return;
+    }
+    gpsLastPosition=null;
+    gpsStartedAt=Date.now();
+    button.disabled=true;button.textContent='GPS tracking active';
+    status.textContent='Waiting for GPS signal. Keep the app open and walk outdoors.';
+    gpsWatchId=await Geolocation.watchPosition({enableHighAccuracy:true,timeout:20000,maximumAge:1000},(position,error)=>{
+      if(error){console.warn('GPS watch error',error);status.textContent='GPS signal unavailable. Move to an open area.';return;}
+      if(!position)return;
+      const c=position.coords;
+      if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude))return;
+      if(c.accuracy && c.accuracy>35){status.textContent='GPS accuracy is weak. Move outdoors for a better signal.';return;}
+      const current={latitude:c.latitude,longitude:c.longitude};
+      if(gpsLastPosition){
+        const delta=distanceMeters(gpsLastPosition,current);
+        const elapsed=Math.max(1,(position.timestamp-gpsLastPosition.timestamp)/1000);
+        const speed=delta/elapsed;
+        // Ignore GPS drift and implausible jumps; only count walking movement.
+        if(delta>=3 && speed<=3.5){
+          const d=gpsDay();
+          d.gpsMeters=(d.gpsMeters||0)+delta;
+          d.steps=Math.max(0,Math.round(d.gpsMeters/STRIDE_METERS));
+          d.gpsMinutes=Math.max(d.gpsMinutes||0,Math.floor((Date.now()-gpsStartedAt)/60000));
+          save();updateGpsDisplay();
+          if(d.steps >= (Number(state.goals.steps)||10000)) notifyStepGoalReached(d);
+          status.textContent='GPS walking tracking is active. Keep DailyFuel open while walking.';
+        }
+      }
+      gpsLastPosition={...current,timestamp:position.timestamp};
     });
-    await CapacitorPedometer.startMeasurementUpdates();
-    status.textContent='Step counter is active. Keep your phone with you.';button.textContent='Step counter enabled';button.disabled=true;
-  }catch(error){console.error('Pedometer error:',error);status.textContent='Could not start step counter. Check permission and phone sensor.';}
+    gpsTimer=setInterval(()=>{if(gpsStartedAt){const d=gpsDay();d.gpsMinutes=Math.max(d.gpsMinutes||0,Math.floor((Date.now()-gpsStartedAt)/60000));save();updateGpsDisplay();}},15000);
+  }catch(error){
+    console.error('GPS tracking error:',error);
+    button.disabled=false;button.textContent='Start GPS walk';
+    status.textContent='Could not start GPS. Check location permission and try again.';
+  }
+}
+async function stopGpsTracking(){
+  if(gpsWatchId!==null){try{await Geolocation.clearWatch({id:gpsWatchId});}catch(e){console.warn(e);}gpsWatchId=null;}
+  if(gpsTimer){clearInterval(gpsTimer);gpsTimer=null;}
+  gpsLastPosition=null;gpsStartedAt=null;
+  $('enableStepsBtn').disabled=false;$('enableStepsBtn').textContent='Start GPS walk';
+  $('stepStatus').textContent='GPS walk stopped. Your estimated distance and steps are saved.';
+  updateGpsDisplay();
+}
+
+let notificationsEnabled=false;
+async function enableGoalNotifications(){
+  const status=$('notificationStatus');
+  const button=$('enableNotificationsBtn');
+  try{
+    const current=await LocalNotifications.checkPermissions();
+    let permission=current.display;
+    if(permission!=='granted'){
+      const requested=await LocalNotifications.requestPermissions();
+      permission=requested.display;
+    }
+    if(permission!=='granted'){
+      status.textContent='Notifications are blocked. Allow them in Android Settings → Apps → DailyFuel → Notifications.';
+      return;
+    }
+    try{
+      await LocalNotifications.createChannel({id:'dailyfuel-goals',name:'DailyFuel goals',description:'Daily movement goal alerts',importance:4});
+    }catch(channelError){console.log('Notification channel setup:',channelError);}
+    notificationsEnabled=true;
+    status.textContent='Goal notifications are enabled. DailyFuel will notify you when you reach your step goal.';
+    button.textContent='Notifications enabled';
+    button.disabled=true;
+  }catch(error){
+    console.error('Notification permission error:',error);
+    status.textContent='Could not enable notifications. Please try again on your Android phone.';
+  }
+}
+async function notifyStepGoalReached(d){
+  if(d.stepGoalNotified || !notificationsEnabled)return;
+  try{
+    const permission=await LocalNotifications.checkPermissions();
+    if(permission.display!=='granted')return;
+    await LocalNotifications.schedule({notifications:[{
+      id:1001,
+      title:'DailyFuel: Step goal reached! 🎉',
+      body:`Great work! You reached your ${fmt(state.goals.steps||10000)} estimated-step goal today.`,
+      channelId:'dailyfuel-goals',
+      schedule:{at:new Date(Date.now()+1000)}
+    }]});
+    d.stepGoalNotified=true;save();
+  }catch(error){console.warn('Could not send step goal notification:',error);}
 }
 
 function renderFood(){
@@ -118,7 +230,9 @@ $('dayPicker').addEventListener('change',render);
 $('foodOpen').onclick=()=>{ $('mealSelect').value=selectedMeal;open('foodDialog'); };
 $('exerciseOpen').onclick=()=>open('exerciseDialog');
 $('settingsBtn').onclick=()=>open('settingsDialog');
-$('enableStepsBtn').onclick=startStepTracking;
+$('enableStepsBtn').onclick=startGpsTracking;
+$('enableNotificationsBtn').onclick=enableGoalNotifications;
+$('stopStepsBtn').onclick=stopGpsTracking;
 $('editGoals').onclick=()=>{ $('calorieGoalInput').value=state.goals.calories;$('waterGoalInput').value=state.goals.water;$('stepGoalInput').value=state.goals.steps||10000;open('goalsDialog'); };
 $('foodSelect').onchange=updateFoodFacts;
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>close(b.dataset.close));
@@ -156,7 +270,7 @@ $('deleteAllBtn').onclick=()=>{
   }
 };
 initFoodPicker();render();
-// Step tracking starts only after the user taps Enable Step Counter.
+// GPS tracking starts only after the user taps Start GPS walk.
 if('serviceWorker' in navigator && location.protocol!=='file:'){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.log('Offline setup unavailable:',err)));
 }

@@ -30,3 +30,7 @@ STEP COUNTER UPDATE
 - Build the APK with the included GitHub Actions workflow.
 - Android 10+ asks for Activity Recognition permission. The phone must contain a supported step-counter sensor.
 - Android step updates may pause while the app is in the background; the app stores received counts locally on this device.
+
+
+NOTIFICATIONS
+Open DailyFuel Settings and tap Enable notifications. Allow notifications in Android when prompted. DailyFuel sends a notification when your GPS-estimated step count reaches your daily step goal. It does not send background location or automatic daily reminder notifications.
