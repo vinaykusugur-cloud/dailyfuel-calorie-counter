@@ -29,8 +29,10 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - name: Install project dependencies
         run: npm install
-      - - name: Build web app bundle
-         run: node ./node_modules/vite/bin/vite.js build --config vite.config.js
+
+      - name: Build web app bundle
+        run: node ./node_modules/vite/bin/vite.js build --config vite.config.js
+
       - name: Generate Android files
         run: node ./node_modules/@capacitor/cli/bin/capacitor sync android
       - name: Build APK
