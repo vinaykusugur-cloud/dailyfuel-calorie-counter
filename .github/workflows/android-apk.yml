@@ -1,4 +1,4 @@
-﻿name: Build DailyFuel APK
+name: Build DailyFuel APK
 
 on:
   workflow_dispatch:
@@ -11,39 +11,33 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
       - name: Install Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
-
       - name: Install project dependencies
         run: npm install
-
+      - name: Build web app bundle
+        run: npm run build
       - name: Generate Android files
         run: node ./node_modules/@capacitor/cli/bin/capacitor sync android
-
       - name: Build APK
         run: |
           chmod +x android/gradlew
           cd android
           ./gradlew assembleDebug
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

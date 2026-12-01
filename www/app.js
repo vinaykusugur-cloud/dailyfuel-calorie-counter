@@ -1,6 +1,8 @@
+import { CapacitorPedometer } from '@capgo/capacitor-pedometer';
+
 const $ = (id) => document.getElementById(id);
 const today = () => new Date().toLocaleDateString('en-CA');
-const defaultState = { goals:{calories:2000,water:2000}, days:{}, weights:{} };
+const defaultState = { goals:{calories:2000,water:2000,steps:10000}, days:{}, weights:{} };
 let state = loadState();
 let selectedMeal = 'Breakfast';
 
@@ -30,7 +32,8 @@ function loadState(){
 function save(){ localStorage.setItem('dailyfuel',JSON.stringify(state)); }
 function dayData(){
   const date=$('dayPicker').value;
-  if(!state.days[date]) state.days[date]={foods:[],exercises:[],water:0};
+  if(!state.days[date]) state.days[date]={foods:[],exercises:[],water:0,steps:0};
+  if(typeof state.days[date].steps !== 'number') state.days[date].steps=0;
   return state.days[date];
 }
 function fmt(n){return Math.round(n).toLocaleString('en-IN');}
@@ -53,9 +56,38 @@ function render(){
   const burned=d.exercises.reduce((s,x)=>s+x.cal,0);$('exerciseTotal').textContent=fmt(burned);
   $('exerciseNote').textContent=`${fmt(burned)} kcal exercise logged separately; not subtracted from food total.`;
   $('goalCaloriesDisplay').textContent=fmt(g.calories)+' kcal';$('goalWaterDisplay').textContent=fmt(g.water)+' ml';
+  renderSteps();
   renderFood();
   $('weightLatest').textContent=state.weights[$('dayPicker').value]?`Recorded: ${state.weights[$('dayPicker').value]} kg`:'No weight recorded for this date.';
 }
+function renderSteps(){
+  const d=dayData(), goal=Number(state.goals.steps)||10000, steps=Number(d.steps)||0;
+  $('stepsTotal').textContent=fmt(steps);$('stepsGoalLabel').textContent=`Goal: ${fmt(goal)}`;
+  $('stepsProgress').style.width=Math.min(100,steps/goal*100)+'%';
+  $('stepsRemaining').textContent=steps>=goal?'Daily step goal reached!':`${fmt(goal-steps)} steps to go`;$('stepsPercent').textContent=Math.min(100,Math.round(steps/goal*100))+'%';
+  $('stepWeek').innerHTML='';
+  for(let i=6;i>=0;i--){const day=new Date();day.setDate(day.getDate()-i);const key=day.toLocaleDateString('en-CA');const count=Number(state.days[key]?.steps)||0;const wrap=document.createElement('div');wrap.className='week-day';const track=document.createElement('div');track.className='week-bar-track';const bar=document.createElement('div');bar.className='week-bar';bar.style.height=Math.min(100,count/goal*100)+'%';track.appendChild(bar);const label=document.createElement('b');label.textContent=day.toLocaleDateString('en',{weekday:'short'});wrap.append(track,label);$('stepWeek').appendChild(wrap);}
+}
+let pedometerListener=null;
+async function startStepTracking(){
+  const status=$('stepStatus'),button=$('enableStepsBtn');
+  try{
+    const availability=await CapacitorPedometer.isAvailable();
+    if(availability && availability.isAvailable===false){status.textContent='No compatible step sensor found on this phone.';return;}
+    let permission=await CapacitorPedometer.checkPermissions();
+    if(permission.activityRecognition!=='granted' && permission.activityRecognition!=='limited'){permission=await CapacitorPedometer.requestPermissions();}
+    if(permission.activityRecognition!=='granted' && permission.activityRecognition!=='limited'){status.textContent='Activity permission is needed to count steps.';return;}
+    if(pedometerListener){await pedometerListener.remove();pedometerListener=null;}
+    pedometerListener=await CapacitorPedometer.addListener('measurement',(event)=>{
+      const count=Number(event.numberOfSteps);if(!Number.isFinite(count))return;
+      const date=today();if(!state.days[date])state.days[date]={foods:[],exercises:[],water:0,steps:0};
+      state.days[date].steps=Math.max(0,Math.round(count));save();if($('dayPicker').value===date)renderSteps();
+    });
+    await CapacitorPedometer.startMeasurementUpdates();
+    status.textContent='Step counter is active. Keep your phone with you.';button.textContent='Step counter enabled';button.disabled=true;
+  }catch(error){console.error('Pedometer error:',error);status.textContent='Could not start step counter. Check permission and phone sensor.';}
+}
+
 function renderFood(){
   const d=dayData(),box=$('foodList');
   box.innerHTML='';
@@ -87,7 +119,8 @@ $('dayPicker').addEventListener('change',render);
 $('foodOpen').onclick=()=>{ $('mealSelect').value=selectedMeal;open('foodDialog'); };
 $('exerciseOpen').onclick=()=>open('exerciseDialog');
 $('settingsBtn').onclick=()=>open('settingsDialog');
-$('editGoals').onclick=()=>{ $('calorieGoalInput').value=state.goals.calories;$('waterGoalInput').value=state.goals.water;open('goalsDialog'); };
+$('enableStepsBtn').onclick=startStepTracking;
+$('editGoals').onclick=()=>{ $('calorieGoalInput').value=state.goals.calories;$('waterGoalInput').value=state.goals.water;$('stepGoalInput').value=state.goals.steps||10000;open('goalsDialog'); };
 $('foodSelect').onchange=updateFoodFacts;
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>close(b.dataset.close));
 document.querySelectorAll('.meal-tab').forEach(b=>b.onclick=()=>{selectedMeal=b.dataset.meal;document.querySelectorAll('.meal-tab').forEach(x=>x.classList.toggle('active',x===b));renderFood();});
@@ -105,9 +138,9 @@ $('exerciseForm').onsubmit=(e)=>{
   dayData().exercises.push({name,cal});save();close('exerciseDialog');$('exerciseForm').reset();render();
 };
 $('goalsForm').onsubmit=(e)=>{
-  e.preventDefault();const calories=Number($('calorieGoalInput').value),water=Number($('waterGoalInput').value);
-  if(calories<500||water<250){alert('Please enter valid goals.');return;}
-  state.goals={calories,water};save();close('goalsDialog');render();
+  e.preventDefault();const calories=Number($('calorieGoalInput').value),water=Number($('waterGoalInput').value),steps=Number($('stepGoalInput').value);
+  if(calories<500||water<250||steps<500||steps>50000){alert('Please enter valid goals.');return;}
+  state.goals={calories,water,steps};save();close('goalsDialog');render();
 };
 $('weightForm').onsubmit=(e)=>{
   e.preventDefault();const w=Number($('weightInput').value);
@@ -124,6 +157,7 @@ $('deleteAllBtn').onclick=()=>{
   }
 };
 initFoodPicker();render();
+if(window.Capacitor?.isNativePlatform?.()) startStepTracking();
 if('serviceWorker' in navigator && location.protocol!=='file:'){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.log('Offline setup unavailable:',err)));
 }

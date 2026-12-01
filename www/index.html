@@ -52,6 +52,16 @@
       </article>
     </section>
 
+    <section class="card step-card">
+      <div class="section-title"><div><p class="eyebrow">DAILY MOVEMENT</p><h3>Step counter</h3></div><span class="round-icon green">👟</span></div>
+      <div class="step-main"><div><strong id="stepsTotal">0</strong><span> steps today</span></div><span class="step-goal-label" id="stepsGoalLabel">Goal: 10,000</span></div>
+      <div class="progress-track step-track"><div id="stepsProgress" class="progress-fill"></div></div>
+      <div class="step-foot"><span id="stepsRemaining">10,000 steps to go</span><span id="stepsPercent">0%</span></div>
+      <div class="step-actions"><button class="primary" id="enableStepsBtn">Enable step counter</button><span class="muted tiny" id="stepStatus" role="status">Connect your phone's step sensor.</span></div>
+      <div class="step-week"><strong>Last 7 days</strong><div id="stepWeek" class="week-bars"></div></div>
+      <p class="muted tiny">Step tracking uses your phone's motion sensor. Keep the app open for live updates; Android may pause updates while the app is in the background.</p>
+    </section>
+
     <section class="card section-card">
       <div class="section-title"><div><p class="eyebrow">FOOD DIARY</p><h3>Meals & snacks</h3></div><button class="primary" id="foodOpen">＋ Add food</button></div>
       <div class="meal-tabs">
@@ -106,6 +116,7 @@
       <div class="modal-head"><div><p class="eyebrow">PERSONAL SETTINGS</p><h2>Daily goals</h2></div><button type="button" class="close-btn" data-close="goalsDialog">×</button></div>
       <label>Calorie goal (kcal)<input id="calorieGoalInput" type="number" min="500" max="6000" required></label>
       <label>Water goal (ml)<input id="waterGoalInput" type="number" min="250" max="10000" step="250" required></label>
+      <label>Daily step goal<input id="stepGoalInput" type="number" min="500" max="50000" step="500" required></label>
       <div class="modal-actions"><button type="button" class="secondary" data-close="goalsDialog">Cancel</button><button type="submit" class="primary">Save goals</button></div>
     </form>
   </dialog>
@@ -119,6 +130,6 @@
     </form>
   </dialog>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.bundle.js"></script>
 </body>
 </html>
