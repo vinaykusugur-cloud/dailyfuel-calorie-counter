@@ -1,4 +1,4 @@
-name: Build DailyFuel APK
+﻿name: Build DailyFuel APK
 
 on:
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
       - name: Install project dependencies
         run: npm install
       - name: Build web app bundle
-        run: npm run build
+        run: node ./node_modules/vite/bin/vite.js build --config vite.config.js
       - name: Generate Android files
         run: node ./node_modules/@capacitor/cli/bin/capacitor sync android
       - name: Build APK
