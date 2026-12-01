@@ -7,7 +7,8 @@
     "web": "npx serve www",
     "android:sync": "npx cap sync android",
     "android:open": "npx cap open android",
-    "build": "vite build --config vite.config.js"
+    "build": "vite build --config vite.config.js",
+    "android:permissions": "node scripts/ensure-location-permissions.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",

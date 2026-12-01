@@ -1,4 +1,5 @@
 import { Geolocation } from '@capacitor/geolocation';
+import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 
 const $ = (id) => document.getElementById(id);
@@ -107,16 +108,26 @@ async function startGpsTracking(){
   if(!('geolocation' in navigator) && !Geolocation){status.textContent='GPS location is not available on this device.';return;}
   try{
     status.textContent='Requesting location permission…';
-    // Capacitor's native permission prompt is required on Android.
-    const perm=await Geolocation.requestPermissions();
-    if(perm.location==='denied' || perm.coarseLocation==='denied'){
-      status.textContent='Location permission denied. Enable it in Android app settings.';return;
+    // Android needs runtime permission; browsers request it when watchPosition starts.
+    if(Capacitor.isNativePlatform()){
+      let perm=await Geolocation.checkPermissions();
+      if(perm.location!=='granted' && perm.coarseLocation!=='granted'){
+        perm=await Geolocation.requestPermissions();
+      }
+      if(perm.location!=='granted' && perm.coarseLocation!=='granted'){
+        button.disabled=false;button.textContent='Start GPS walk';
+        status.textContent='Location permission is off. Allow location for DailyFuel in your phone Settings, then try again.';
+        return;
+      }
+    } else if(!navigator.geolocation){
+      status.textContent='Location is not supported by this browser. Open DailyFuel on HTTPS or install the Android app.';
+      return;
     }
     gpsLastPosition=null;
     gpsStartedAt=Date.now();
     button.disabled=true;button.textContent='GPS tracking active';
     status.textContent='Waiting for GPS signal. Keep the app open and walk outdoors.';
-    gpsWatchId=await Geolocation.watchPosition({enableHighAccuracy:true,timeout:20000,maximumAge:1000},(position,error)=>{
+    const onPosition=(position,error)=>{
       if(error){console.warn('GPS watch error',error);status.textContent='GPS signal unavailable. Move to an open area.';return;}
       if(!position)return;
       const c=position.coords;
@@ -139,7 +150,16 @@ async function startGpsTracking(){
         }
       }
       gpsLastPosition={...current,timestamp:position.timestamp};
-    });
+    };
+    if(Capacitor.isNativePlatform()){
+      gpsWatchId=await Geolocation.watchPosition({enableHighAccuracy:true,timeout:20000,maximumAge:1000},onPosition);
+    } else {
+      gpsWatchId=navigator.geolocation.watchPosition(
+        position=>onPosition(position,null),
+        error=>onPosition(null,error),
+        {enableHighAccuracy:true,timeout:20000,maximumAge:1000}
+      );
+    }
     gpsTimer=setInterval(()=>{if(gpsStartedAt){const d=gpsDay();d.gpsMinutes=Math.max(d.gpsMinutes||0,Math.floor((Date.now()-gpsStartedAt)/60000));save();updateGpsDisplay();}},15000);
   }catch(error){
     console.error('GPS tracking error:',error);
@@ -148,7 +168,13 @@ async function startGpsTracking(){
   }
 }
 async function stopGpsTracking(){
-  if(gpsWatchId!==null){try{await Geolocation.clearWatch({id:gpsWatchId});}catch(e){console.warn(e);}gpsWatchId=null;}
+  if(gpsWatchId!==null){
+    try{
+      if(Capacitor.isNativePlatform()) await Geolocation.clearWatch({id:gpsWatchId});
+      else navigator.geolocation.clearWatch(gpsWatchId);
+    }catch(e){console.warn(e);}
+    gpsWatchId=null;
+  }
   if(gpsTimer){clearInterval(gpsTimer);gpsTimer=null;}
   gpsLastPosition=null;gpsStartedAt=null;
   $('enableStepsBtn').disabled=false;$('enableStepsBtn').textContent='Start GPS walk';

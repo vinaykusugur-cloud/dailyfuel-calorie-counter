@@ -34,3 +34,12 @@ STEP COUNTER UPDATE
 
 NOTIFICATIONS
 Open DailyFuel Settings and tap Enable notifications. Allow notifications in Android when prompted. DailyFuel sends a notification when your GPS-estimated step count reaches your daily step goal. It does not send background location or automatic daily reminder notifications.
+
+
+GPS LOCATION PERMISSION FIX
+- The Android build workflow now adds ACCESS_COARSE_LOCATION and ACCESS_FINE_LOCATION to the generated Android manifest.
+- For a local Android build, run `node scripts/ensure-location-permissions.mjs` after `npx cap sync android` and before building the APK.
+- Install the newly built APK, open DailyFuel, tap Start GPS walk, and choose Allow while using the app.
+- If permission was previously denied, open Android Settings > Apps > DailyFuel > Permissions > Location and allow it, then reopen the app.
+- On the web version, location works only in a secure HTTPS context (or localhost) and the browser will show its own location prompt.
+- GPS tracking is foreground-only; keep the app open while walking. The app estimates steps from GPS distance and does not read the phone's hardware pedometer.
