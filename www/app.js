@@ -1,5 +1,3 @@
-import { Geolocation } from '@capacitor/geolocation';
-import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +22,35 @@ const foodDB = [
   {name:'Paneer (100 g)',cal:265,p:18,c:3,f:20},
   {name:'Cooked dal (1 cup)',cal:180,p:12,c:30,f:2},
   {name:'Vegetable curry (1 cup)',cal:140,p:3,c:15,f:8},
-  {name:'Tea with milk and sugar (1 cup)',cal:70,p:2,c:10,f:2}
+  {name:'Tea with milk and sugar (1 cup)',cal:70,p:2,c:10,f:2},
+  {name:'Coffee with milk and sugar (1 cup)',cal:85,p:3,c:12,f:3},
+  {name:'Poha (1 cup)',cal:180,p:4,c:32,f:4},
+  {name:'Upma (1 cup)',cal:220,p:5,c:35,f:7},
+  {name:'Pongal (1 cup)',cal:250,p:7,c:36,f:8},
+  {name:'Poori (1 piece)',cal:130,p:3,c:18,f:8},
+  {name:'Aloo paratha (1 medium)',cal:260,p:6,c:38,f:9},
+  {name:'Roti (1 medium)',cal:100,p:3,c:18,f:2},
+  {name:'Curd rice (1 cup)',cal:230,p:6,c:38,f:6},
+  {name:'Lemon rice (1 cup)',cal:260,p:5,c:42,f:8},
+  {name:'Vegetable pulao (1 cup)',cal:240,p:5,c:38,f:7},
+  {name:'Chicken biryani (1 cup)',cal:350,p:18,c:42,f:12},
+  {name:'Veg biryani (1 cup)',cal:280,p:6,c:45,f:8},
+  {name:'Rasam (1 cup)',cal:55,p:2,c:8,f:1},
+  {name:'Boiled potato (100 g)',cal:87,p:1.9,c:20,f:0.1},
+  {name:'Orange (1 medium)',cal:62,p:1.2,c:15.4,f:0.2},
+  {name:'Papaya (1 cup)',cal:55,p:0.9,c:14,f:0.2},
+  {name:'Watermelon (1 cup)',cal:46,p:0.9,c:11.5,f:0.2},
+  {name:'Almonds (10 pieces)',cal:70,p:2.6,c:2.6,f:6.1},
+  {name:'Roasted chana (30 g)',cal:120,p:6,c:18,f:2},
+  {name:'Sprouts salad (1 cup)',cal:100,p:7,c:16,f:1},
+  {name:'Boiled chickpeas (1 cup)',cal:269,p:14.5,c:45,f:4.2},
+  {name:'Rajma curry (1 cup)',cal:220,p:13,c:35,f:5},
+  {name:'Palak paneer (1 cup)',cal:280,p:14,c:12,f:20},
+  {name:'Biscuits, glucose (2 pieces)',cal:70,p:1,c:12,f:2},
+  {name:'Samosa (1 medium)',cal:260,p:5,c:30,f:14},
+  {name:'Idli sambar (2 idli + 1 cup)',cal:236,p:10,c:42,f:4},
+  {name:'Masala dosa (1 medium)',cal:250,p:5,c:35,f:10},
+  {name:'Egg bhurji (2 eggs)',cal:220,p:14,c:4,f:16}
 ];
 
 function loadState(){
@@ -70,116 +96,62 @@ function renderSteps(){
   $('stepWeek').innerHTML='';
   for(let i=6;i>=0;i--){const day=new Date();day.setDate(day.getDate()-i);const key=day.toLocaleDateString('en-CA');const count=Number(state.days[key]?.steps)||0;const wrap=document.createElement('div');wrap.className='week-day';const track=document.createElement('div');track.className='week-bar-track';const bar=document.createElement('div');bar.className='week-bar';bar.style.height=Math.min(100,count/goal*100)+'%';track.appendChild(bar);const label=document.createElement('b');label.textContent=day.toLocaleDateString('en',{weekday:'short'});wrap.append(track,label);$('stepWeek').appendChild(wrap);}
 }
-let gpsWatchId=null;
-let gpsLastPosition=null;
-let gpsStartedAt=null;
-let gpsTimer=null;
-const STRIDE_METERS=0.68; // approximate stride for a 164 cm adult; user can calibrate later
-function distanceMeters(a,b){
-  const rad=x=>x*Math.PI/180, R=6371000;
-  const dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude);
-  const lat1=rad(a.latitude),lat2=rad(b.latitude);
-  const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
-  return 2*R*Math.asin(Math.sqrt(h));
+// Accelerometer-based step estimation. This works even when the phone lacks a
+// dedicated step-counter sensor, but must remain open and is an estimate.
+let motionActive=false;
+let lastStepAt=0;
+let motionBaseline=0;
+let motionSamples=[];
+let motionTimer=null;
+function updateStepUI(){ renderSteps(); }
+function onMotion(event){
+  const a=event.accelerationIncludingGravity || event.acceleration;
+  if(!a || a.x==null || a.y==null || a.z==null) return;
+  const magnitude=Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z);
+  motionSamples.push(magnitude);
+  if(motionSamples.length>8) motionSamples.shift();
+  const avg=motionSamples.reduce((x,y)=>x+y,0)/motionSamples.length;
+  motionBaseline=motionBaseline ? motionBaseline*0.88+avg*0.12 : avg;
+  const peak=magnitude-motionBaseline;
+  const now=Date.now();
+  if(peak>1.25 && now-lastStepAt>300){
+    lastStepAt=now;
+    const d=dayData();d.steps=(Number(d.steps)||0)+1;save();updateStepUI();
+    if(d.steps >= (Number(state.goals.steps)||10000)) notifyStepGoalReached(d);
+  }
 }
-function gpsDay(){
-  const date=today();
-  if(!state.days[date])state.days[date]={foods:[],exercises:[],water:0,steps:0,gpsMeters:0};
-  if(typeof state.days[date].gpsMeters!=='number')state.days[date].gpsMeters=0;
-  return state.days[date];
-}
-function updateGpsDisplay(){
-  const d=gpsDay();
-  const km=(d.gpsMeters||0)/1000;
-  const mins=d.gpsMinutes||0;
-  $('gpsDistance').textContent=km.toFixed(2)+' km';
-  $('gpsDuration').textContent=mins+' min';
-  $('gpsCalories').textContent=fmt((Number(d.steps)||0)*0.035)+' kcal';
-  $('stepsTotal').textContent=fmt(d.steps||0);
-  const goal=Number(state.goals.steps)||10000;
-  $('stepsGoalLabel').textContent=`Goal: ${fmt(goal)}`;
-  $('stepsProgress').style.width=Math.min(100,(d.steps||0)/goal*100)+'%';
-  $('stepsRemaining').textContent=(d.steps||0)>=goal?'Daily goal reached!':`${fmt(goal-(d.steps||0))} estimated steps to go`;
-  $('stepsPercent').textContent=Math.min(100,Math.round((d.steps||0)/goal*100))+'%';
-  renderSteps();
-}
-async function startGpsTracking(){
+async function startMotionTracking(){
   const status=$('stepStatus'),button=$('enableStepsBtn');
-  if(!('geolocation' in navigator) && !Geolocation){status.textContent='GPS location is not available on this device.';return;}
+  if(!('DeviceMotionEvent' in window)){
+    status.textContent='Motion sensor is not available in this phone browser. Use Add steps to enter your count manually.';
+    return;
+  }
   try{
-    status.textContent='Requesting location permission…';
-    // Android needs runtime permission; browsers request it when watchPosition starts.
-    if(Capacitor.isNativePlatform()){
-      let perm=await Geolocation.checkPermissions();
-      if(perm.location!=='granted' && perm.coarseLocation!=='granted'){
-        perm=await Geolocation.requestPermissions();
-      }
-      if(perm.location!=='granted' && perm.coarseLocation!=='granted'){
-        button.disabled=false;button.textContent='Start GPS walk';
-        status.textContent='Location permission is off. Allow location for DailyFuel in your phone Settings, then try again.';
-        return;
-      }
-    } else if(!navigator.geolocation){
-      status.textContent='Location is not supported by this browser. Open DailyFuel on HTTPS or install the Android app.';
-      return;
+    if(typeof DeviceMotionEvent.requestPermission==='function'){
+      const permission=await DeviceMotionEvent.requestPermission();
+      if(permission!=='granted'){status.textContent='Motion permission was not granted. You can still add steps manually.';return;}
     }
-    gpsLastPosition=null;
-    gpsStartedAt=Date.now();
-    button.disabled=true;button.textContent='GPS tracking active';
-    status.textContent='Waiting for GPS signal. Keep the app open and walk outdoors.';
-    const onPosition=(position,error)=>{
-      if(error){console.warn('GPS watch error',error);status.textContent='GPS signal unavailable. Move to an open area.';return;}
-      if(!position)return;
-      const c=position.coords;
-      if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude))return;
-      if(c.accuracy && c.accuracy>35){status.textContent='GPS accuracy is weak. Move outdoors for a better signal.';return;}
-      const current={latitude:c.latitude,longitude:c.longitude};
-      if(gpsLastPosition){
-        const delta=distanceMeters(gpsLastPosition,current);
-        const elapsed=Math.max(1,(position.timestamp-gpsLastPosition.timestamp)/1000);
-        const speed=delta/elapsed;
-        // Ignore GPS drift and implausible jumps; only count walking movement.
-        if(delta>=3 && speed<=3.5){
-          const d=gpsDay();
-          d.gpsMeters=(d.gpsMeters||0)+delta;
-          d.steps=Math.max(0,Math.round(d.gpsMeters/STRIDE_METERS));
-          d.gpsMinutes=Math.max(d.gpsMinutes||0,Math.floor((Date.now()-gpsStartedAt)/60000));
-          save();updateGpsDisplay();
-          if(d.steps >= (Number(state.goals.steps)||10000)) notifyStepGoalReached(d);
-          status.textContent='GPS walking tracking is active. Keep DailyFuel open while walking.';
-        }
-      }
-      gpsLastPosition={...current,timestamp:position.timestamp};
-    };
-    if(Capacitor.isNativePlatform()){
-      gpsWatchId=await Geolocation.watchPosition({enableHighAccuracy:true,timeout:20000,maximumAge:1000},onPosition);
-    } else {
-      gpsWatchId=navigator.geolocation.watchPosition(
-        position=>onPosition(position,null),
-        error=>onPosition(null,error),
-        {enableHighAccuracy:true,timeout:20000,maximumAge:1000}
-      );
-    }
-    gpsTimer=setInterval(()=>{if(gpsStartedAt){const d=gpsDay();d.gpsMinutes=Math.max(d.gpsMinutes||0,Math.floor((Date.now()-gpsStartedAt)/60000));save();updateGpsDisplay();}},15000);
+    window.addEventListener('devicemotion',onMotion);
+    motionActive=true;button.disabled=true;button.textContent='Step tracking active';
+    status.textContent='Motion tracking is active. Keep DailyFuel open and carry your phone while walking.';
+    motionTimer=setInterval(()=>{if(motionActive)save();},10000);
   }catch(error){
-    console.error('GPS tracking error:',error);
-    button.disabled=false;button.textContent='Start GPS walk';
-    status.textContent='Could not start GPS. Check location permission and try again.';
+    console.error('Motion tracking error:',error);
+    status.textContent='Could not start motion tracking. Use Add steps or try again.';
   }
 }
-async function stopGpsTracking(){
-  if(gpsWatchId!==null){
-    try{
-      if(Capacitor.isNativePlatform()) await Geolocation.clearWatch({id:gpsWatchId});
-      else navigator.geolocation.clearWatch(gpsWatchId);
-    }catch(e){console.warn(e);}
-    gpsWatchId=null;
-  }
-  if(gpsTimer){clearInterval(gpsTimer);gpsTimer=null;}
-  gpsLastPosition=null;gpsStartedAt=null;
-  $('enableStepsBtn').disabled=false;$('enableStepsBtn').textContent='Start GPS walk';
-  $('stepStatus').textContent='GPS walk stopped. Your estimated distance and steps are saved.';
-  updateGpsDisplay();
+function stopMotionTracking(){
+  if(motionActive) window.removeEventListener('devicemotion',onMotion);
+  motionActive=false;
+  if(motionTimer){clearInterval(motionTimer);motionTimer=null;}
+  $('enableStepsBtn').disabled=false;$('enableStepsBtn').textContent='Start step tracking';
+  $('stepStatus').textContent='Tracking stopped. Your steps are saved on this device.';
+}
+function addManualSteps(){
+  const amount=Number(prompt('How many steps would you like to add? (Example: 1500)'));
+  if(!Number.isInteger(amount)||amount<1||amount>100000)return;
+  const d=dayData();d.steps=(Number(d.steps)||0)+amount;save();render();
+  if(d.steps >= (Number(state.goals.steps)||10000)) notifyStepGoalReached(d);
 }
 
 let notificationsEnabled=false;
@@ -251,16 +223,56 @@ function updateFoodFacts(){
   const f=foodDB[Number($('foodSelect').value)]||foodDB[0];
   $('foodFacts').textContent=`Per serving: ${f.cal} kcal · Protein ${f.p} g · Carbs ${f.c} g · Fat ${f.f} g`;
 }
+let onlineFoods=[];
+async function searchOnlineFoods(){
+  const q=$('onlineFoodQuery').value.trim(),box=$('onlineFoodResults');
+  if(!q){box.textContent='Enter a food name first.';return;}
+  box.textContent='Searching food database…';
+  try{
+    const url='https://world.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(q)+'&search_simple=1&action=process&json=1&page_size=12&fields=product_name,brands,nutriments,serving_size';
+    const response=await fetch(url,{headers:{'Accept':'application/json'}});
+    if(!response.ok)throw new Error('Food database unavailable');
+    const data=await response.json();
+    onlineFoods=(data.products||[]).map(product=>{
+      const n=product.nutriments||{};
+      const kcal=Number(n['energy-kcal_100g'] ?? n['energy-kcal_value'] ?? 0);
+      const protein=Number(n.proteins_100g||0),carbs=Number(n.carbohydrates_100g||0),fat=Number(n.fat_100g||0);
+      return {name:[product.product_name,product.brands].filter(Boolean).join(' — '),cal:kcal,p:protein,c:carbs,f:fat,serving:product.serving_size||'100 g'};
+    }).filter(x=>x.name&&x.cal>0).slice(0,12);
+    box.innerHTML='';
+    if(!onlineFoods.length){box.textContent='No matching nutrition results. Try another spelling or use the food list.';return;}
+    onlineFoods.forEach((food,index)=>{
+      const button=document.createElement('button');button.type='button';button.className='secondary full online-food-result';
+      button.textContent=`${food.name} · ${Math.round(food.cal)} kcal / 100 g`;
+      button.onclick=()=>{
+        $('onlineFoodSelected').value=String(index);
+        $('onlineFoodInfo').textContent=`Selected: ${food.name}. Values are per 100 g; enter servings as 1 for 100 g.`;
+      };
+      box.appendChild(button);
+    });
+  }catch(error){console.error(error);box.textContent='Internet search failed. Check your connection and try again.';}
+}
 $('dayPicker').value=today();
 $('dayPicker').addEventListener('change',render);
 $('foodOpen').onclick=()=>{ $('mealSelect').value=selectedMeal;open('foodDialog'); };
 $('exerciseOpen').onclick=()=>open('exerciseDialog');
 $('settingsBtn').onclick=()=>open('settingsDialog');
-$('enableStepsBtn').onclick=startGpsTracking;
+$('enableStepsBtn').onclick=startMotionTracking;
+$('stopStepsBtn').onclick=stopMotionTracking;
+$('manualStepsBtn').onclick=addManualSteps;
 $('enableNotificationsBtn').onclick=enableGoalNotifications;
-$('stopStepsBtn').onclick=stopGpsTracking;
+
 $('editGoals').onclick=()=>{ $('calorieGoalInput').value=state.goals.calories;$('waterGoalInput').value=state.goals.water;$('stepGoalInput').value=state.goals.steps||10000;open('goalsDialog'); };
 $('foodSelect').onchange=updateFoodFacts;
+$('onlineFoodSearchBtn').onclick=searchOnlineFoods;
+$('addOnlineFoodBtn').onclick=()=>{
+  const food=onlineFoods[Number($('onlineFoodSelected').value)];
+  if(!food){alert('Search online and select a food first.');return;}
+  const servings=Number($('servingsInput').value);
+  if(!Number.isFinite(servings)||servings<=0){alert('Enter a valid serving amount.');return;}
+  dayData().foods.push({name:food.name+' (per 100 g)',meal:$('mealSelect').value,servings,cal:food.cal*servings,p:food.p*servings,c:food.c*servings,f:food.f*servings});
+  save();close('foodDialog');render();$('onlineFoodInfo').textContent='';$('onlineFoodResults').innerHTML='';$('onlineFoodSelected').value='';
+};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>close(b.dataset.close));
 document.querySelectorAll('.meal-tab').forEach(b=>b.onclick=()=>{selectedMeal=b.dataset.meal;document.querySelectorAll('.meal-tab').forEach(x=>x.classList.toggle('active',x===b));renderFood();});
 document.querySelectorAll('[data-water]').forEach(b=>b.onclick=()=>{dayData().water+=Number(b.dataset.water);save();render();});
@@ -296,7 +308,7 @@ $('deleteAllBtn').onclick=()=>{
   }
 };
 initFoodPicker();render();
-// GPS tracking starts only after the user taps Start GPS walk.
+// Motion step tracking starts only after the user taps Start step tracking.
 if('serviceWorker' in navigator && location.protocol!=='file:'){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.log('Offline setup unavailable:',err)));
 }

@@ -10,3 +10,5 @@
 .gps-stats strong{font-size:1.05rem;overflow-wrap:anywhere}
 .gps-stats span{font-size:.75rem;color:var(--muted,#718078)}
 #stopStepsBtn{margin-left:6px}
+
+.online-food-search{margin-top:16px;padding-top:14px;border-top:1px solid var(--line,#e5ebe7);display:grid;gap:9px}.online-food-results{display:grid;gap:7px;max-height:220px;overflow:auto}.online-food-result{text-align:left;white-space:normal}

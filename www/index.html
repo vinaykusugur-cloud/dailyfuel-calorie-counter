@@ -57,10 +57,10 @@
       <div class="step-main"><div><strong id="stepsTotal">0</strong><span> steps today</span></div><span class="step-goal-label" id="stepsGoalLabel">Goal: 10,000</span></div>
       <div class="progress-track step-track"><div id="stepsProgress" class="progress-fill"></div></div>
       <div class="step-foot"><span id="stepsRemaining">10,000 steps to go</span><span id="stepsPercent">0%</span></div>
-      <div class="step-actions"><button class="primary" id="enableStepsBtn">Start GPS walk</button><button class="secondary" id="stopStepsBtn">Stop</button><span class="muted tiny" id="stepStatus" role="status">GPS estimates steps from walking distance. Allow location when asked.</span></div>
-      <div class="gps-stats"><div><strong id="gpsDistance">0.00 km</strong><span>Distance</span></div><div><strong id="gpsDuration">0 min</strong><span>Duration</span></div><div><strong id="gpsCalories">0 kcal</strong><span>Activity estimate</span></div></div>
+      <div class="step-actions"><button class="primary" id="enableStepsBtn">Start step tracking</button><button class="secondary" id="stopStepsBtn">Stop</button><button class="secondary" id="manualStepsBtn">＋ Add steps</button><span class="muted tiny" id="stepStatus" role="status">Uses your phone motion sensor. Keep the app open and carry your phone.</span></div>
+      <div class="gps-stats"><div><strong>Motion sensor</strong><span>Tracking method</span></div><div><strong>Manual entry</strong><span>Backup method</span></div><div><strong>On-device</strong><span>Step data storage</span></div></div>
       <div class="step-week"><strong>Last 7 days</strong><div id="stepWeek" class="week-bars"></div></div>
-      <p class="muted tiny">GPS does not detect exact steps. DailyFuel estimates steps from distance using an approximate 0.68 m stride. Keep the app open and location enabled while walking; GPS may use extra battery and can be inaccurate indoors.</p>
+      <p class="muted tiny">Step count is estimated from phone movement, not GPS. Keep the app open and carry your phone while walking. Accuracy varies by phone and how you carry it. Use Add steps if motion tracking is unavailable.</p>
     </section>
 
     <section class="card section-card">
@@ -97,6 +97,7 @@
       <label>Meal<select id="mealSelect"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snacks</option></select></label>
       <label>Choose a food<select id="foodSelect"></select></label>
       <div class="food-facts" id="foodFacts"></div>
+      <div class="online-food-search"><label>Search more foods online<input id="onlineFoodQuery" type="search" placeholder="e.g. dosa, oats, paneer, branded food"></label><button type="button" class="secondary full" id="onlineFoodSearchBtn">Search internet food database</button><div id="onlineFoodResults" class="online-food-results"></div><input type="hidden" id="onlineFoodSelected"><p class="muted tiny" id="onlineFoodInfo">Online nutrition results are usually shown per 100 g. Check the serving size before adding.</p><button type="button" class="secondary full" id="addOnlineFoodBtn">Add selected online food</button></div>
       <label>Number of servings<input id="servingsInput" type="number" min="0.25" max="20" step="0.25" value="1" required></label>
       <div class="modal-actions"><button type="button" class="secondary" data-close="foodDialog">Cancel</button><button type="submit" class="primary">Add to diary</button></div>
     </form>

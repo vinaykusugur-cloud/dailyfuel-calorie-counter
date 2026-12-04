@@ -43,3 +43,11 @@ GPS LOCATION PERMISSION FIX
 - If permission was previously denied, open Android Settings > Apps > DailyFuel > Permissions > Location and allow it, then reopen the app.
 - On the web version, location works only in a secure HTTPS context (or localhost) and the browser will show its own location prompt.
 - GPS tracking is foreground-only; keep the app open while walking. The app estimates steps from GPS distance and does not read the phone's hardware pedometer.
+
+
+LATEST UPDATE
+- Expanded Indian and everyday food list.
+- Search online food products through the Open Food Facts public database. Internet is required for online search.
+- Step tracking now uses the phone motion sensor instead of GPS distance estimation. Keep the app open and carry the phone.
+- Add steps manually if the phone/browser does not provide motion sensor events.
+- Step detection is an estimate and may vary by device.
